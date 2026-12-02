@@ -1,5 +1,7 @@
 # Laravel Octane server benchmark
 
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 A reproducible comparison of the four Laravel Octane servers (PAM, FrankenPHP,
 Swoole and RoadRunner) serving **the same Laravel application**, plus the
 evidence behind the proposal to add PAM to Octane
@@ -17,6 +19,15 @@ Every number below links to the raw output it comes from. They are valid only
 relative to each other, on the machine described in
 [`machine.json`](results/2026-11-11/machine.json). Please run it on your own
 hardware.
+
+Quick start (Linux with Docker, `wrk`, `taskset` and Python 3; details in
+[Run it](#run-it)):
+
+```bash
+git clone https://github.com/push-in/octane-benchmarks && cd octane-benchmarks
+./run.sh images provision machine bench   # throughput and latency only
+cat results/$(date +%Y-%m-%d)/results.md
+```
 
 ## Results (2026-11-11)
 
@@ -251,6 +262,14 @@ Results are written to `results/<date>/`. Adjust `SERVER_CPUS`, `LOAD_CPUS` and
 - Docs: [push-in/docs `13.x-pam`](https://github.com/laravel/docs/compare/13.x...push-in:docs:13.x-pam)
 - PAM: [push-in/pam](https://github.com/push-in/pam). Composer bridge for
   current Octane releases: [pushinbr/pam-octane](https://github.com/push-in/pam-octane).
+
+## Contributing
+
+Runs on other hardware, fixes to the scripts and questions are welcome:
+[open issues](https://github.com/push-in/octane-benchmarks/issues)
+(start with [good first issue](https://github.com/push-in/octane-benchmarks/labels/good%20first%20issue))
+or [Discussions](https://github.com/push-in/octane-benchmarks/discussions).
+If the data is useful to you, a star helps other people find it.
 
 ## License
 
