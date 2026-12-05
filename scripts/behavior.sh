@@ -3,6 +3,9 @@
 # octane.max_execution_time (2 s), `response()->send()`, a 100 MB upload cut by
 # the timeout, then, with the default 30 s, 100 MB and
 # 1 GB uploads with PHP's default memory_limit (128M). Runs in the PAM container.
+# These stages historically used port 8500; preserve that default
+# while still honoring PORT overrides from the environment.
+PORT="${PORT:-8500}"
 source "$(dirname "$0")/lib.sh"
 OUT="$RESULTS/behavior"
 mkdir -p "$OUT"
@@ -18,11 +21,11 @@ upload_max_filesize=2G
 post_max_size=2G
 INI
 docker_run "$IMAGE_PHP" php artisan config:clear -q
-docker_run --name bench-behavior --cpuset-cpus 0-11 --tmpfs /data:size=1100m \
-    -v "$WORK/behavior.ini:$INI_DIR/99-bench.ini:ro" "$IMAGE_PAM" bash -c '
-    U=http://127.0.0.1:8500/_r
+docker_run --name bench-behavior --cpuset-cpus "$SERVER_CPUS,$LOAD_CPUS" -e PORT="$PORT" \
+    --tmpfs /data:size=1100m -v "$WORK/behavior.ini:$INI_DIR/99-bench.ini:ro" "$IMAGE_PAM" bash -c '
+    U=http://127.0.0.1:${PORT}/_r
     start_server() {
-        OCTANE_MAX_EXECUTION_TIME=$1 pam artisan octane:start --server=pam --host=127.0.0.1 --port=8500 --workers=2 >> /tmp/server.log 2>&1 &
+        OCTANE_MAX_EXECUTION_TIME=$1 pam artisan octane:start --server=pam --host=127.0.0.1 --port=${PORT} --workers=2 >> /tmp/server.log 2>&1 &
         until curl -fs -o /dev/null $U/hello; do sleep 0.3; done
     }
     start_server 2

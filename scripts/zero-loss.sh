@@ -7,6 +7,8 @@
 #            4 seconds. A run without any successful reload fails.
 #   recycle: the same without reloads and with --max-requests=500, so every
 #            worker is replaced every few hundred milliseconds.
+# Keep the historical zero-loss port unless PORT is explicitly set.
+PORT="${PORT:-8500}"
 source "$(dirname "$0")/lib.sh"
 SECONDS_PER_RUN="${ZERO_LOSS_SECONDS:-60}"
 OUT="$RESULTS/zero-loss"
@@ -24,11 +26,11 @@ for migrate in 1 0; do
         [ "$mode" = close ] && header="-H 'Connection: close'"
         docker rm -f bench-zero-loss >/dev/null 2>&1 || true
         timeout $((SECONDS_PER_RUN + 120)) docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$APP:$APP" -w "$APP" \
-            --name bench-zero-loss --cpuset-cpus 0-11 --sysctl "net.ipv4.tcp_migrate_req=$migrate" \
+            --name bench-zero-loss --cpuset-cpus "$SERVER_CPUS,$LOAD_CPUS" --sysctl "net.ipv4.tcp_migrate_req=$migrate" \
             "$IMAGE_PAM" bash -c "
             echo \"tcp_migrate_req=\$(cat /proc/sys/net/ipv4/tcp_migrate_req)\"
-            pam artisan octane:start --server=pam --host=127.0.0.1 --port=8500 --workers=4 --max-requests=$max_requests > /tmp/server.log 2>&1 &
-            until curl -fs -o /dev/null http://127.0.0.1:8500/_r/hello; do sleep 0.3; done
+            pam artisan octane:start --server=pam --host=127.0.0.1 --port=${PORT} --workers=4 --max-requests=$max_requests > /tmp/server.log 2>&1 &
+            until curl -fs -o /dev/null http://127.0.0.1:${PORT}/_r/hello; do sleep 0.3; done
             (
                 ok=0; failed=0; end=\$((SECONDS + $SECONDS_PER_RUN - 2)); sleep 4
                 while [ $reload_every -gt 0 ] && [ \$SECONDS -lt \$end ]; do
@@ -38,7 +40,7 @@ for migrate in 1 0; do
                 echo \"\$ok \$failed\" > /tmp/reloads
             ) &
             reloader=\$!
-            taskset -c 8-11 wrk -t4 -c64 -d${SECONDS_PER_RUN}s $header --latency http://127.0.0.1:8500/_r/hello
+            taskset -c $LOAD_CPUS wrk -t$WRK_THREADS -c$WRK_CONNECTIONS -d${SECONDS_PER_RUN}s $header --latency http://127.0.0.1:${PORT}/_r/hello
             wait \$reloader
             read ok failed < /tmp/reloads
             echo RELOADS=\$ok FAILED_RELOADS=\$failed
